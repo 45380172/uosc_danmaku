@@ -135,6 +135,8 @@ end
 function make_danmaku_request_args(method, url, headers, body)
     local args = {
         "curl",
+        "--connect-timeout", "5",
+        "--max-time", "30",
         "--ssl-no-revoke",
         "-L",
         "-X",
@@ -344,12 +346,13 @@ local function match_anime()
         end
     end
 
-    cancel_fn = parallel_requests(servers, build_args, per_response, final_cb, { concurrency = 5, per_request_timeout = 60 })
+    cancel_fn = parallel_requests(servers, build_args, per_response, final_cb, { concurrency = 5, per_request_timeout = 15 })
 end
 
 -- 执行哈希匹配获取弹幕
 local function match_file(file_path, file_name, callback)
     -- 计算文件哈希
+    local hash_started = mp.get_time()
     local hash = nil
     local file_info = utils.file_info(file_path)
     if file_info and file_info.size >= 16 * 1024 * 1024 then
@@ -368,6 +371,7 @@ local function match_file(file_path, file_name, callback)
         end
     end
 
+    msg.info(("弹幕文件哈希耗时 %.2f 秒"):format(mp.get_time() - hash_started))
     if hash then msg.info('hash:', hash) end
 
     local title, season_num, episode_num = parse_title()
@@ -383,6 +387,7 @@ local function match_file(file_path, file_name, callback)
 
     local servers = get_api_server_list(options.api_server)
 
+    local match_started = mp.get_time()
     local matched = false
     local cancel_fn = nil
 
@@ -406,6 +411,7 @@ local function match_file(file_path, file_name, callback)
             return
         end
         matched = true
+        msg.info(("弹幕匹配成功，耗时 %.2f 秒"):format(mp.get_time() - match_started))
         DANMAKU.anime = data.matches[1].animeTitle
         DANMAKU.episode = data.matches[1].episodeTitle
 
@@ -416,17 +422,20 @@ local function match_file(file_path, file_name, callback)
 
     local function final_cb()
         if not matched then
+            msg.info(("弹幕未匹配，耗时 %.2f 秒"):format(mp.get_time() - match_started))
             mp.commandv("script-message", "auto_load_fallback")
             callback("没有找到hash匹配的剧集")
         end
     end
 
-    cancel_fn = parallel_requests(servers, build_args, per_response, final_cb, { concurrency = 5, per_request_timeout = 60 })
+    cancel_fn = parallel_requests(servers, build_args, per_response, final_cb, { concurrency = 5, per_request_timeout = 15 })
 end
 
 -- 异步获取弹幕数据
 function fetch_danmaku_data(args, callback)
+    local started = mp.get_time()
     call_cmd_async(args, function(error, json)
+        msg.info(("弹幕下载%s，耗时 %.2f 秒"):format(error and "失败" or "完成", mp.get_time() - started))
         if error then
             show_message("获取数据失败", 3)
             msg.error("HTTP 请求失败：" .. error)
@@ -643,7 +652,7 @@ function add_danmaku_source_online(query, from_menu)
         end
     end
 
-    cancel_fn = parallel_requests(servers, build_args, per_response, final_cb, { concurrency = 3, per_request_timeout = 60 })
+    cancel_fn = parallel_requests(servers, build_args, per_response, final_cb, { concurrency = 3, per_request_timeout = 30 })
 end
 
 -- 将弹幕转换为 Lua table

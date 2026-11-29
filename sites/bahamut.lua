@@ -47,12 +47,15 @@ function load_danmaku_for_bahamut(path, callback)
     local danmaku_json = utils.join_path(DANMAKU_PATH, temp_file)
     local arg = {
         "curl",
+        "--connect-timeout", "5",
+        "--max-time", "30",
+        "--fail",
         "-X",
         "POST",
         "-d",
         "sn=" .. sn,
         "-L",
-        "-s",
+        "-sS",
         "--user-agent",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/85.0.4183.83 Safari/537.36",
         "--header",
@@ -78,8 +81,11 @@ function load_danmaku_for_bahamut(path, callback)
         table.insert(arg, mp.command_native({"expand-path", options.cookie_file}))
     end
 
+    local started = mp.get_time()
     call_cmd_async(arg, function(error)
+        msg.info(("巴哈姆特弹幕下载%s，耗时 %.2f 秒"):format(error and "失败" or "完成", mp.get_time() - started))
         if error then
+            os.remove(danmaku_json)
             show_message("HTTP 请求失败，打开控制台查看详情", 5)
             msg.error(error)
             callback(false)

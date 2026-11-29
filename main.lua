@@ -663,7 +663,7 @@ function auto_load_danmaku(path, dir, filename, number)
 end
 
 function init(path)
-    if not path then return end
+    if not path or is_async_running() then return end
     read_danmaku_source_record(path)
     local dir = get_parent_directory(path)
     local filename = mp.get_property('filename/no-ext')
@@ -767,8 +767,12 @@ mp.register_script_message("show_danmaku_keyboard", function()
         toggle_danmaku_switch("on")
 
         if COMMENTS == nil then
-            show_message("加载弹幕初始化...", 3)
             set_danmaku_visibility(true)
+            if is_async_running() then
+                show_message("弹幕正在加载...", 3)
+                return
+            end
+            show_message("加载弹幕初始化...", 3)
             local path = mp.get_property("path")
             init(path)
         else
