@@ -179,16 +179,6 @@ local function filter_state(label, name)
     return false
 end
 
-local function parse_fps(value)
-    local numerator, denominator = tostring(value):match("^%s*([%d%.]+)%s*/%s*([%d%.]+)%s*$")
-    local fps = tonumber(value)
-    if numerator then
-        numerator, denominator = tonumber(numerator), tonumber(denominator)
-        fps = numerator and denominator and denominator > 0 and (numerator / denominator)
-    end
-    return fps and fps > 0 and fps or nil
-end
-
 function show_danmaku_func()
     mp.set_property_bool(HAS_DANMAKU, true)
     set_danmaku_visibility(true)
@@ -197,13 +187,9 @@ function show_danmaku_func()
         start_time_observer()
     end
     if options.vf_fps then
-        local target_fps = parse_fps(options.fps)
         local display_fps = mp.get_property_number('display-fps')
-        local estimated_fps = mp.get_property_number('estimated-vf-fps', 0)
-        local container_fps = mp.get_property_number('container-fps', 0)
-        local source_fps = math.max(estimated_fps, container_fps)
-        if not target_fps or source_fps <= 0 or (display_fps and display_fps < target_fps)
-        or target_fps <= source_fps then
+        local video_fps = mp.get_property_number('estimated-vf-fps')
+        if (display_fps and display_fps < 58) or (video_fps and video_fps > 58) then
             return
         end
         if not filter_state("danmaku", "fps") then
